@@ -1,0 +1,145 @@
+import type { LinkDef, RegionDef } from '@lr/sim-core';
+
+/**
+ * 스물네 권역. 실존 국가가 아니라 지리 권역으로 묶는다 (실존 대상 회피 원칙).
+ * 인구는 2026년 무렵의 대략적인 값(백만 명)에서 출발한 게임용 수치다.
+ * 소득·기후·허브·과학·수입 의존도는 상대 순서를 표현하기 위한 추정치다.
+ */
+const M = 1e6;
+
+type Row = [
+  id: string,
+  name: string,
+  lat: number,
+  lon: number,
+  popM: number,
+  income: RegionDef['income'],
+  climate: RegionDef['climate'],
+  urban: number,
+  hub: number,
+  science: number,
+  importDep: number,
+];
+
+const rows: Row[] = [
+  ['na_w', '북미 서부', 40, -118, 95, 'high', 'temperate', 0.85, 0.8, 0.95, 0.15],
+  ['na_e', '북미 동부', 40, -80, 290, 'high', 'temperate', 0.82, 0.95, 1.0, 0.15],
+  ['cam', '중미·카리브', 17, -92, 229, 'mid', 'tropical', 0.75, 0.5, 0.3, 0.4],
+  ['amz', '아마존권', -8, -55, 215, 'mid', 'tropical', 0.8, 0.4, 0.35, 0.2],
+  ['and', '안데스권', -10, -74, 150, 'mid', 'temperate', 0.75, 0.3, 0.25, 0.3],
+  ['sa_s', '남미 남부', -34, -62, 77, 'mid', 'temperate', 0.88, 0.35, 0.35, 0.05],
+  ['eu_w', '서유럽', 48, 4, 400, 'high', 'temperate', 0.8, 1.0, 0.95, 0.35],
+  ['eu_n', '북유럽', 61, 16, 34, 'high', 'cold', 0.85, 0.55, 0.8, 0.35],
+  ['eu_e', '동유럽', 50, 27, 160, 'mid', 'temperate', 0.7, 0.5, 0.5, 0.15],
+  ['n_eur', '북유라시아', 58, 82, 145, 'mid', 'cold', 0.74, 0.45, 0.6, 0.1],
+  ['af_n', '북아프리카', 27, 17, 273, 'mid', 'arid', 0.6, 0.45, 0.2, 0.65],
+  ['af_w', '서아프리카', 9, 3, 520, 'low', 'tropical', 0.48, 0.3, 0.1, 0.45],
+  ['af_e', '동아프리카', -1, 34, 480, 'low', 'tropical', 0.3, 0.3, 0.1, 0.4],
+  ['af_s', '남부 아프리카', -23, 26, 280, 'low', 'temperate', 0.5, 0.3, 0.2, 0.3],
+  ['as_w', '서아시아', 31, 46, 380, 'mid', 'arid', 0.72, 0.7, 0.35, 0.7],
+  ['as_c', '중앙아시아', 42, 67, 125, 'mid', 'arid', 0.5, 0.25, 0.2, 0.2],
+  ['as_s', '남아시아', 22, 79, 2050, 'low', 'tropical', 0.37, 0.6, 0.4, 0.15],
+  ['ea_c', '동아시아 대륙', 33, 110, 1415, 'mid', 'temperate', 0.66, 0.9, 0.85, 0.25],
+  ['ea_m', '동아시아 해양', 36, 135, 223, 'high', 'temperate', 0.9, 0.9, 0.95, 0.7],
+  ['sea_c', '동남아 대륙', 16, 102, 252, 'mid', 'tropical', 0.45, 0.55, 0.25, 0.15],
+  ['sea_i', '동남아 도서', -3, 116, 446, 'mid', 'tropical', 0.58, 0.6, 0.25, 0.3],
+  ['oce', '오세아니아', -29, 142, 32, 'high', 'temperate', 0.88, 0.45, 0.7, 0.05],
+  ['pac', '태평양 도서', -14, 172, 14, 'low', 'tropical', 0.3, 0.08, 0.02, 0.6],
+  ['pol', '극지·고립 거점', 67, -30, 0.6, 'high', 'cold', 0.9, 0.05, 0.3, 0.7],
+];
+
+export const regions: RegionDef[] = rows.map<RegionDef>(
+  ([id, name, lat, lon, popM, income, climate, urban, hub, science, importDep]) => ({
+    id,
+    name,
+    lat,
+    lon,
+    pop: Math.round(popM * M),
+    income,
+    climate,
+    urban,
+    hub,
+    science,
+    importDep,
+    hemisphere: lat >= 0 ? 'N' : 'S',
+  }),
+);
+
+type L = [a: string, b: string, kind: LinkDef['kind'], w: number];
+
+const linkRows: L[] = [
+  // 육로
+  ['na_w', 'na_e', 'land', 1.0],
+  ['na_w', 'cam', 'land', 0.5],
+  ['cam', 'and', 'land', 0.3],
+  ['and', 'amz', 'land', 0.5],
+  ['amz', 'sa_s', 'land', 0.5],
+  ['and', 'sa_s', 'land', 0.4],
+  ['eu_w', 'eu_n', 'land', 0.6],
+  ['eu_w', 'eu_e', 'land', 0.8],
+  ['eu_n', 'eu_e', 'land', 0.3],
+  ['eu_e', 'n_eur', 'land', 0.6],
+  ['eu_n', 'n_eur', 'land', 0.25],
+  ['n_eur', 'as_c', 'land', 0.5],
+  ['n_eur', 'ea_c', 'land', 0.35],
+  ['eu_e', 'as_w', 'land', 0.35],
+  ['as_w', 'as_c', 'land', 0.35],
+  ['as_w', 'af_n', 'land', 0.5],
+  ['as_w', 'as_s', 'land', 0.35],
+  ['as_c', 'as_s', 'land', 0.25],
+  ['as_c', 'ea_c', 'land', 0.3],
+  ['as_s', 'sea_c', 'land', 0.3],
+  ['as_s', 'ea_c', 'land', 0.2],
+  ['ea_c', 'sea_c', 'land', 0.55],
+  ['sea_c', 'sea_i', 'land', 0.5],
+  ['af_n', 'af_w', 'land', 0.3],
+  ['af_n', 'af_e', 'land', 0.35],
+  ['af_w', 'af_e', 'land', 0.4],
+  ['af_e', 'af_s', 'land', 0.5],
+  ['af_w', 'af_s', 'land', 0.3],
+  // 해로
+  ['ea_c', 'ea_m', 'sea', 0.8],
+  ['ea_m', 'sea_i', 'sea', 0.4],
+  ['sea_i', 'oce', 'sea', 0.4],
+  ['oce', 'pac', 'sea', 0.5],
+  ['eu_w', 'af_n', 'sea', 0.6],
+  ['eu_w', 'pol', 'sea', 0.5],
+  ['eu_n', 'pol', 'sea', 0.5],
+  ['na_e', 'pol', 'sea', 0.15],
+  ['as_s', 'af_e', 'sea', 0.25],
+  ['as_w', 'af_e', 'sea', 0.3],
+  ['sea_i', 'as_s', 'sea', 0.3],
+  ['cam', 'amz', 'sea', 0.15],
+  ['pac', 'sea_i', 'sea', 0.15],
+  // 항공
+  ['na_e', 'eu_w', 'air', 1.0],
+  ['na_w', 'ea_m', 'air', 0.6],
+  ['na_w', 'ea_c', 'air', 0.5],
+  ['na_e', 'ea_c', 'air', 0.35],
+  ['na_e', 'cam', 'air', 0.6],
+  ['na_e', 'amz', 'air', 0.35],
+  ['na_e', 'and', 'air', 0.3],
+  ['na_e', 'af_w', 'air', 0.15],
+  ['na_w', 'oce', 'air', 0.3],
+  ['na_w', 'pac', 'air', 0.15],
+  ['eu_w', 'as_w', 'air', 0.7],
+  ['eu_w', 'ea_c', 'air', 0.5],
+  ['eu_w', 'as_s', 'air', 0.5],
+  ['eu_w', 'af_w', 'air', 0.4],
+  ['eu_w', 'af_s', 'air', 0.3],
+  ['eu_w', 'amz', 'air', 0.3],
+  ['eu_w', 'sa_s', 'air', 0.2],
+  ['as_w', 'as_s', 'air', 0.7],
+  ['as_w', 'sea_i', 'air', 0.35],
+  ['as_w', 'ea_c', 'air', 0.3],
+  ['as_w', 'af_w', 'air', 0.2],
+  ['n_eur', 'as_w', 'air', 0.25],
+  ['ea_m', 'sea_c', 'air', 0.5],
+  ['ea_c', 'sea_i', 'air', 0.5],
+  ['ea_m', 'oce', 'air', 0.3],
+  ['ea_c', 'oce', 'air', 0.3],
+  ['af_s', 'oce', 'air', 0.1],
+  ['sa_s', 'oce', 'air', 0.08],
+];
+
+export const links: LinkDef[] = linkRows.map<LinkDef>(([a, b, kind, w]) => ({ a, b, kind, w }));

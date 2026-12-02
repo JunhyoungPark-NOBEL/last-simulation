@@ -1,0 +1,140 @@
+# main 에 올릴 때마다: 검사 → 웹사이트 배포(GitHub Pages) → Android APK 빌드 → 내려받기 페이지(릴리스) 갱신
+name: 빌드·배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: 검사·웹 빌드
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: 웹사이트 묶음 올리기
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - name: 빌드 결과 보관
+        uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: |
+            dist
+            release
+          if-no-files-found: error
+          retention-days: 7
+
+  pages:
+    name: 웹사이트 배포
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+  android:
+    name: Android APK
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: 웹 빌드 결과 받기
+        uses: actions/download-artifact@v8
+        with:
+          name: web
+      # Android 프로젝트는 저장소에 두지 않고 매번 새로 만든다 (Capacitor 가 dist/ 를 앱 안에 담는다)
+      - name: Android 프로젝트 만들기
+        run: |
+          npx cap add android
+          node scripts/android-brand.mjs android
+          npx cap sync android
+      - name: 버전 번호 넣기
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"0.1.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -nE "versionCode|versionName" android/app/build.gradle
+      - name: APK 빌드
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: APK 꺼내기
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk last-simulation.apk
+      # 저장소 비밀값에 서명 키가 등록되어 있으면 그 키로 다시 서명한다.
+      # (없으면 빌드마다 바뀌는 디버그 키 그대로다 — 새 버전을 깔 때 기존 앱을 지워야 한다)
+      - name: 고정 키로 서명
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "등록된 서명 키가 없습니다. 디버그 키로 서명된 APK 를 그대로 씁니다."
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sign.p12"
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/sign.p12" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASS --out signed.apk last-simulation.apk
+          mv signed.apk last-simulation.apk
+          rm -f "$RUNNER_TEMP/sign.p12" signed.apk.idsig
+          "$TOOLS/apksigner" verify last-simulation.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: last-simulation.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: 내려받기 페이지 갱신
+    needs: [web, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-apk
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+      # 늘 같은 주소로 최신판을 받을 수 있게, 'latest' 릴리스 하나를 계속 새로 만든다
+      - name: 릴리스 새로 만들기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp "release/라스트시뮬레이션.html" last-simulation.html
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest last-simulation.apk last-simulation.html \
+            --target "$GITHUB_SHA" \
+            --title "라스트시뮬레이션 최신판 (빌드 ${GITHUB_RUN_NUMBER})" \
+            --notes "last-simulation.apk — Android 휴대폰에 설치하는 파일입니다.
+          last-simulation.html — PC 나 휴대폰에서 인터넷 없이 여는 파일 하나짜리 판입니다."

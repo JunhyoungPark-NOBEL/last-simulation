@@ -1,0 +1,16 @@
+node_modules/
+dist/
+release/
+*.log
+.DS_Store
+.vite/
+coverage/
+.local/
+.claude/settings.local.json
+
+# Android 프로젝트는 빌드할 때마다 새로 만든다 (.github/workflows/build.yml)
+android/
+# 서명 키는 저장소에 올리지 않는다
+*.p12
+*.jks
+*.keystore

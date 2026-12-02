@@ -1,0 +1,41 @@
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+
+export const alias = {
+  '@lr/sim-core': r('./packages/sim-core/src/index.ts'),
+  '@lr/content': r('./packages/content/src/index.ts'),
+  '@lr/balance': r('./packages/balance/src/index.ts'),
+};
+
+/** 빌드가 끝나면 sw.js 에 캐시 버전과 미리 받아 둘 파일 목록을 써 넣는다. */
+function precache(): Plugin {
+  return {
+    name: 'lastsim-precache',
+    apply: 'build',
+    closeBundle() {
+      const out = r('./dist');
+      const assets = readdirSync(`${out}/assets`).map((f) => `./assets/${f}`);
+      const version = createHash('sha1').update(assets.join('|')).digest('hex').slice(0, 10);
+      const sw = readFileSync(`${out}/sw.js`, 'utf8')
+        .replace("const VERSION = 'dev';", `const VERSION = '${version}';`)
+        .replace('const ASSETS = [];', `const ASSETS = ${JSON.stringify(assets)};`);
+      writeFileSync(`${out}/sw.js`, sw);
+    },
+  };
+}
+
+export default defineConfig({
+  root: 'apps/game',
+  // 상대 경로: 어느 주소의 하위 폴더에 올려도, 파일로 열어도 동작한다.
+  base: './',
+  plugins: [react(), precache()],
+  resolve: { alias },
+  server: { port: 5173, strictPort: true, host: '127.0.0.1' },
+  preview: { port: 4173, strictPort: true },
+  build: { outDir: '../../dist', emptyOutDir: true },
+});

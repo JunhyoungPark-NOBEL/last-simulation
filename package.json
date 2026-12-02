@@ -1,0 +1,41 @@
+{
+  "name": "last-simulation",
+  "private": true,
+  "version": "0.1.0",
+  "description": "《라스트시뮬레이션》 — 0~1단계: 시뮬레이션 코어 + 생물 계열 수직 단면",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/make-standalone.mjs",
+    "preview": "vite preview",
+    "serve": "vite preview --host",
+    "icons": "node scripts/make-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "sim": "tsx packages/balance/src/cli.ts",
+    "balance": "tsx packages/balance/src/report.ts",
+    "balance:quick": "tsx packages/balance/src/quick.ts"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/cli": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@types/d3-geo": "^3.1.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}
