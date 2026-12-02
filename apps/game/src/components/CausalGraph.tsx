@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { canPurchase, plausibilityCost } from '@lr/sim-core';
 import type { Content, NodeDef, PurchaseBlock, World } from '@lr/sim-core';
 import { BRANCH_NAME, TIER_NAME, effectLines } from '@lr/content';
@@ -82,8 +83,8 @@ const REASON: Record<PurchaseBlock, string> = {
   owned: '이미 획득했습니다.',
   origin: '발원은 시작할 때 고릅니다.',
   originLocked: '이 발원에서는 열리지 않습니다.',
-  excluded: '함께 가질 수 없는 노드를 이미 골랐습니다.',
-  requires: '선행 노드가 필요합니다.',
+  excluded: '함께 가질 수 없는 특성을 이미 골랐습니다.',
+  requires: '먼저 얻어야 하는 특성이 있습니다.',
   insight: '통찰이 모자랍니다.',
 };
 
@@ -110,6 +111,8 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
   const need = sel ? [...(sel.requires ?? [])] : [];
   const needAny = sel ? [...(sel.requiresAny ?? [])] : [];
   const plaus = sel ? plausibilityCost(world, sel) : 0;
+  // 휴대폰에서는 설명을 접어 두고 트리를 넓게 보여 준다
+  const [more, setMore] = useState(false);
 
   return (
     <div className="overlay" role="dialog" aria-label="인과 그래프">
@@ -120,6 +123,7 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
         </div>
         <div className="graph-wallet">
           <span className="wallet-insight" title="통찰: 새 취약점을 발견할 때 쌓입니다">
+            <small>통찰</small>
             <i className="gem" />
             <b>{world.insight}</b>
           </span>
@@ -169,7 +173,7 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
                   </text>
                   <text x={NW - 12} y={49} className="g-tier" textAnchor="end">
                     {BRANCH_NAME[n.branch]}
-                    {n.tier === 4 ? ' · 사변' : ''}
+                    {n.tier === 4 ? ' · 추측' : ''}
                   </text>
                 </g>
               );
@@ -177,10 +181,10 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
           </svg>
         </div>
 
-        <aside className="graph-detail">
+        <aside className={`graph-detail${more ? ' more' : ''}`}>
           {!sel && (
             <div className="detail-empty">
-              <h3>노드를 눌러 보세요</h3>
+              <h3>특성을 눌러 보세요</h3>
               <ul className="keys">
                 <li>
                   <i className="key k-open" /> 지금 살 수 있음
@@ -192,11 +196,11 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
                   <i className="key k-short" /> 통찰이 모자람
                 </li>
                 <li>
-                  <i className="key k-locked" /> 선행 노드 필요
+                  <i className="key k-locked" /> 먼저 필요한 특성 있음
                 </li>
               </ul>
               <p className="dim">
-                통찰 <i className="gem" /> 은 새 취약점을 발견할 때 쌓입니다. 「사변」 노드는 개연성을 깎습니다.
+                통찰 <i className="gem" /> 은 새 취약점을 발견할 때 쌓입니다. 「추측」 특성은 개연성을 깎습니다.
               </p>
             </div>
           )}
@@ -206,7 +210,12 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
                 <span className="tag branch">{BRANCH_NAME[sel.branch]}</span>
                 <span className="tag">{TIER_NAME[sel.tier]}</span>
               </div>
-              <h3>{sel.name}</h3>
+              <div className="detail-head">
+                <h3>{sel.name}</h3>
+                <button className="detail-more" onClick={() => setMore(!more)} aria-expanded={more}>
+                  {more ? '접기' : '자세히'}
+                </button>
+              </div>
               <p className="detail-causal">{sel.causal}</p>
               <p className="detail-desc">{sel.desc}</p>
               <ul className="detail-fx">
@@ -217,13 +226,13 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
                 {plaus > 0 && (
                   <li className="minus">
                     개연성 −{plaus}
-                    {sel.tier === 4 && world.t4Count > 0 ? ' (사변을 겹쳐 더 깎임)' : ''}
+                    {sel.tier === 4 && world.t4Count > 0 ? ' (추측을 겹쳐 더 깎임)' : ''}
                   </li>
                 )}
               </ul>
               {(need.length > 0 || needAny.length > 0) && (
                 <div className="detail-req">
-                  <small>{need.length > 0 ? '선행' : '다음 중 하나'}</small>
+                  <small>{need.length > 0 ? '먼저 필요' : '다음 중 하나'}</small>
                   {[...need, ...needAny].map((id) => (
                     <button key={id} className={`chip${world.owned.includes(id) ? ' ok' : ''}`} onClick={() => onFocus(id)}>
                       {world.owned.includes(id) && <Icon name="check" size={12} />}
@@ -244,7 +253,7 @@ export function CausalGraph({ world, content, focus, onFocus, onBuy, onClose }: 
                 ) : (
                   <>
                     <button className="btn primary big" disabled={selState.state !== 'open'} onClick={() => onBuy(sel.id)}>
-                      획득 <i className="gem" /> {selState.cost}
+                      획득 · 통찰 <i className="gem" /> {selState.cost}
                     </button>
                     {selState.reason && <div className="detail-why">{REASON[selState.reason]}</div>}
                   </>

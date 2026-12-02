@@ -33,17 +33,17 @@ export const GRADE_DESC: Record<Grade, string> = {
 
 export const BRANCH_NAME: Record<Branch, string> = {
   origin: '발원',
-  spread: '확대',
-  terminal: '종결',
-  conceal: '은폐·교란',
+  spread: '전파',
+  terminal: '피해',
+  conceal: '은폐',
   cascade: '연쇄',
 };
 
 export const TIER_NAME: Record<Tier, string> = {
-  1: 'T1 · 흔히 관측됨',
-  2: 'T2 · 실증됨',
-  3: 'T3 · 이론·부분 실증',
-  4: 'T4 · 사변',
+  1: 'T1 · 흔히 일어남',
+  2: 'T2 · 실제로 확인됨',
+  3: 'T3 · 이론상 가능',
+  4: 'T4 · 추측',
 };
 
 export const LAYER_NAME: Record<DefenseLayer, string> = {
@@ -125,7 +125,7 @@ export function formatLog(c: Content, e: LogEntry): string {
     case 'start':
       return `시뮬레이션 시작 — ${nodeName(c, s('origin'))}, 발원지 ${regionName(c, s('region'))}`;
     case 'node':
-      return `설계: 「${nodeName(c, s('node'))}」 획득 (◆ −${n('cost')})`;
+      return `설계: 「${nodeName(c, s('node'))}」 획득 (통찰 −${n('cost')})`;
     case 'seed':
       return `${regionName(c, s('region'))}에 유입 — ${regionName(c, s('from'))}에서`;
     case 'alert':
@@ -148,10 +148,10 @@ export function formatLog(c: Content, e: LogEntry): string {
       return `${regionName(c, s('region'))} — 권역 붕괴 (문명 지수 20 미만)`;
     case 'discovery': {
       const v = discoveryView(c, s('id'));
-      return `취약점 발견 — ${v.title} (◆ +${n('reward')})`;
+      return `취약점 발견 — ${v.title} (통찰 +${n('reward')})`;
     }
     case 'drift':
-      return `항원 표류 — ${n('n')}번째 변이. 면역 일부가 무효가 됐습니다`;
+      return `변이 발생 — ${n('n')}번째. 면역 일부가 무효가 됐습니다`;
     case 'refugeInfected':
       return `피난처 유입 — ${refugeName(c, s('refuge'))}`;
     case 'refugeCut':
@@ -191,7 +191,7 @@ export function effectLines(c: Content, nodeId: string): string[] {
         out.push(`피난처 도달 수준 +${e.value}`);
         break;
       case 'coldAdapt':
-        out.push('한랭 권역 전파 0.82배 → 1.1배');
+        out.push('추운 권역 전파 0.82배 → 1.1배');
         break;
       case 'tropicAdapt':
         out.push('열대·건조 권역 전파 0.8배 → 1.1배');
@@ -203,16 +203,16 @@ export function effectLines(c: Content, nodeId: string): string[] {
         out.push(`면역이 약 ${Math.round(1 / e.value)}일에 걸쳐 사라짐 (기본 약 450일)`);
         break;
       case 'delayed':
-        out.push('사망 지연 4일 → 25일, 숙주 소진 −70%');
+        out.push('사망까지 4일 → 25일, 숙주 소진 −70%');
         break;
       case 'ifrMult':
-        out.push(`치명률 ×${e.value}`);
+        out.push(`치사율 ×${e.value}`);
         break;
       case 'healthLoad':
         out.push(`병상 부담 ×${e.value}`);
         break;
       case 'chronic':
-        out.push(`회복자의 ${Math.round(e.value * 100)}%가 만성 후유`);
+        out.push(`회복자의 ${Math.round(e.value * 100)}%가 오래 앓음`);
         break;
       case 'hcwAttrition':
         out.push('과부하 권역의 보건 기둥이 계속 깎임');
@@ -239,7 +239,7 @@ export function effectLines(c: Content, nodeId: string): string[] {
         out.push('방역 조치의 물류 부담 2.6배');
         break;
       case 'costMult':
-        out.push(`이후 노드 비용 ×${e.value}`);
+        out.push(`이후 특성 비용 ×${e.value}`);
         break;
       case 'reservoir':
         out.push('근절 캠페인 무효, 사라진 권역에 재유입');

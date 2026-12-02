@@ -79,7 +79,7 @@ export const STEPS: TutStep[] = [
     screen: 'play',
     target: '.speed',
     title: '시간 흐르게 하기',
-    body: '▶ 를 누르면 하루씩 시간이 흐릅니다. 옆의 1× 2× 3× 는 빠르기입니다.',
+    body: '▶ 를 누르면 1초에 하루씩 시간이 흐릅니다. 기다릴 때는 2× 3× 로 빨리 넘기세요.',
     done: (s) => !s.paused,
   },
   {
@@ -88,7 +88,7 @@ export const STEPS: TutStep[] = [
     target: '.hud-world',
     title: '세계 현황',
     body: '감염, 사망, 남은 인구, 그리고 문명 지수입니다. 문명이 크게 무너질수록 높은 등급을 받습니다.',
-    ready: (s) => tick(s) >= 20,
+    ready: (s) => tick(s) >= 8,
   },
   {
     id: 'insight',
@@ -191,7 +191,7 @@ export function startTutorial(): void {
   // 안내 중에는 자동 정지 알림이 말풍선과 겹치지 않게 꺼 둔다
   savedAutoPause = S.autoPause;
   S.autoPause = false;
-  S.speed = 2;
+  S.speed = 1;
   Tut.active = true;
   Tut.i = 0;
   Tut.shown = false;

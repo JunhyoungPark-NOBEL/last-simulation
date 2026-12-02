@@ -10,6 +10,7 @@ export const alias = {
   '@lr/sim-core': r('./packages/sim-core/src/index.ts'),
   '@lr/content': r('./packages/content/src/index.ts'),
   '@lr/balance': r('./packages/balance/src/index.ts'),
+  '@lr/survival': r('./packages/survival/src/index.ts'),
 };
 
 /** 빌드가 끝나면 sw.js 에 캐시 버전과 미리 받아 둘 파일 목록을 써 넣는다. */

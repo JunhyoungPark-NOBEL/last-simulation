@@ -42,7 +42,7 @@ export const discoveries: DiscoveryDef[] = [
   {
     id: 'reservoir_return',
     title: '저장소에서 돌아옴',
-    text: '사람 사이에서 끊긴 권역에 동물 저장소로부터 다시 넘어왔습니다.',
+    text: '사람 사이에서 끊긴 권역에 동물에 숨어 있던 병원체가 다시 넘어왔습니다.',
     reward: 3,
     cat: 'spread',
     defense: '원헬스 감시망',
@@ -157,7 +157,7 @@ export const discoveries: DiscoveryDef[] = [
     text: '물류와 식량이 위태로워지자, 비상 단계인데도 봉쇄를 풀 수밖에 없었습니다.',
     reward: 3,
     cat: 'response',
-    defense: '필수 물류 통로',
+    defense: '생계 보전 기금',
   },
   {
     id: 'drift_setback',
@@ -178,7 +178,7 @@ export const discoveries: DiscoveryDef[] = [
   {
     id: 'eradication_blocked',
     title: '근절 불가',
-    text: '동물 저장소 때문에 근절 캠페인이 성립하지 않습니다. 이 병과는 함께 살아야 합니다.',
+    text: '병원체가 동물에 숨어 있어 근절 캠페인이 성립하지 않습니다. 이 병과는 함께 살아야 합니다.',
     reward: 2,
     cat: 'response',
     defense: '가축·야생동물 방역',

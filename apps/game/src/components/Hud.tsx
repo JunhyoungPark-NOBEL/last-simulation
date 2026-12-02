@@ -261,6 +261,7 @@ export function BottomHud({ world, content, onGraph, onHumanity }: BottomProps) 
           <b>
             <i className="gem" />
             {world.insight}
+            <em>통찰</em>
           </b>
         </span>
         {buyable > 0 && <span className="pill">{buyable}</span>}
@@ -316,13 +317,13 @@ export function BottomHud({ world, content, onGraph, onHumanity }: BottomProps) 
 // ───────── 길잡이 (카산드라) ─────────
 
 function hint(w: World): string {
-  if (w.owned.length === 1 && w.tick < 40) return '첫 특성을 고르세요. 「호흡기 전파」는 퍼지는 힘, 「계절병 모방」은 숨는 힘입니다.';
-  if (w.stats.exhaustion < 0.85) return '눈에 띄게 죽이는 병은 스스로 길을 끊습니다. 「지연 치명」이 벌점을 줄입니다.';
+  if (w.owned.length === 1 && w.tick < 40) return '첫 특성을 고르세요. 「호흡기 전파」는 퍼지는 힘, 「감기로 위장」은 숨는 힘입니다.';
+  if (w.stats.exhaustion < 0.85) return '눈에 띄게 죽이는 병은 스스로 길을 끊습니다. 「서서히 악화」가 그 손해를 줄입니다.';
   if (w.phase === 4) return '남은 것은 흩어진 생존자와 피난처. 마지막 1%가 가장 어렵습니다.';
   if (w.phase === 3) return '기둥이 서로를 끌어내립니다. 「기둥」 보기에서 번지는 방향을 확인하세요.';
   if (w.hum.vaccine) return '접종이 시작됐습니다. 물류·정보가 약한 권역은 느립니다.';
   if (w.alert >= 2) return '백신 개발이 시작됐습니다. 「인류 대응」에서 남은 날을 확인하세요.';
-  if (w.alert === 1) return '누군가 눈치챘습니다. 원인 규명이 끝나면 모방은 통하지 않습니다.';
+  if (w.alert === 1) return '누군가 눈치챘습니다. 원인 규명이 끝나면 위장은 통하지 않습니다.';
   if (w.stats.active > 1000) return '아직 아무도 모릅니다. 들키기 전에 멀리 갈수록 통찰이 쌓입니다.';
   return '통찰은 새 취약점을 발견할 때 쌓입니다. 새 권역에 닿는 것부터.';
 }

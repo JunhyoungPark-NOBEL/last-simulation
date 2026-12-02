@@ -132,9 +132,10 @@ export function Result() {
                   <span className="vuln-cat">{CAT_NAME[d.cat]}</span>
                   <b>{d.title}</b>
                   {fresh.has(d.id) && <span className="new">신규</span>}
-                  <span className="vuln-reward">
+                  <span className="vuln-reward" title="이 취약점을 처음 찾았을 때 받는 통찰">
                     <i className="gem" />
                     {d.reward}
+                    <small>통찰</small>
                   </span>
                 </span>
                 {open === d.id && (

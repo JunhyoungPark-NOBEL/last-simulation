@@ -9,6 +9,7 @@ export default defineConfig({
       '@lr/sim-core': r('./packages/sim-core/src/index.ts'),
       '@lr/content': r('./packages/content/src/index.ts'),
       '@lr/balance': r('./packages/balance/src/index.ts'),
+      '@lr/survival': r('./packages/survival/src/index.ts'),
     },
   },
   test: {

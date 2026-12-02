@@ -79,8 +79,57 @@ interface View {
   pts: Pt[];
 }
 
+/** 권역 하나를 그리는 방법. 멸망 설계는 세계 상태에서 만들고, 살아남기는 지구 상태에서 만들어 넘긴다. */
+export interface RegionMark {
+  /** 안쪽 원의 크기 0..1 */
+  fill: number;
+  tone: 'sig' | 'hum' | 'ink';
+  /** 안쪽 원의 진하기 0..1 */
+  inten: number;
+  /** 주황 번짐 0..1 */
+  glow: number;
+  /** 바깥 호 0..1 */
+  arc: number;
+  arcTone: 'sig' | 'hum';
+  bold: boolean;
+  dashed: boolean;
+  cross: boolean;
+  /** 연결선: 뜨거운가, 얼마나 열려 있는가 */
+  hot: boolean;
+  open: number;
+  tip: string;
+}
+
+function worldMarks(world: World, content: Content): RegionMark[] {
+  return content.regions.map((d, i) => {
+    const r = world.regions[i];
+    const N = alive(r);
+    const prev = N > 0 ? (r.E + r.I) / N : 0;
+    const heat = Math.log10(1 + prev * 1e5) / 5;
+    return {
+      fill: Math.sqrt(Math.max(0, Math.min(1, N / r.pop0))),
+      tone: prev > 0 ? 'sig' : 'ink',
+      inten: prev > 0 ? Math.min(1, 0.25 + heat * 0.75) : 0.16,
+      glow: prev > 0 ? Math.min(1, 0.15 + heat * 0.85) : 0,
+      arc: Math.max(0, Math.min(1, r.civ / 100)),
+      arcTone: r.civ < 40 ? 'sig' : 'hum',
+      bold: r.seededAt >= 0,
+      dashed: r.border > 0.4,
+      cross: r.collapsed,
+      hot: r.E + r.I > 100,
+      open: 1 - r.border,
+      tip: `${d.name}\n감염 중 ${people(r.E + r.I)} (${pctFine(prev)})\n문명 ${r.civ.toFixed(0)}${r.collapsed ? ' · 붕괴' : ''}`,
+    };
+  });
+}
+
 interface Props {
-  world: World;
+  /** 멸망 설계의 세계. 없으면 marks 를 그린다 */
+  world?: World;
+  /** 살아남기 모드의 권역 표식 (권역 순서대로) */
+  marks?: RegionMark[];
+  /** 처음에 바라볼 권역 */
+  center?: string;
   content: Content;
   /** 다시 그리기 신호 */
   version: number;
@@ -95,12 +144,13 @@ const clampZoom = (z: number): number => Math.max(0.7, Math.min(3.2, z));
  * 권역은 원(크기 = 인구). 감염이 도는 곳은 붉게 번지고, 바깥 호는 문명 지수다.
  * 색 정보에는 모양을 함께 쓴다 — 붕괴는 가위표, 국경 통제는 점선 테, 피난처는 마름모.
  */
-export function Globe({ world, content, version, selected, onSelect }: Props) {
+export function Globe({ world, marks: given, center: centerId, content, version, selected, onSelect }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const tipTimer = useRef(0);
-  const start = content.regions.find((r) => r.id === world.cfg.startRegion);
+  const marksRef = useRef<RegionMark[]>([]);
+  const start = content.regions.find((r) => r.id === (world ? world.cfg.startRegion : centerId));
   const view = useRef<View>({
     lon: start ? start.lon : 0,
     lat: start ? Math.max(-35, Math.min(45, start.lat)) : 15,
@@ -179,6 +229,8 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
 
     const center: [number, number] = [v.lon, v.lat];
     const byId = new Map(content.regions.map((d, i) => [d.id, i]));
+    const marks = given ?? (world ? worldMarks(world, content) : []);
+    marksRef.current = marks;
 
     // 감염의 번짐: 유병률이 높을수록 넓고 짙게
     ctx.save();
@@ -187,14 +239,12 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
     ctx.clip();
     for (let i = 0; i < content.regions.length; i++) {
       const d = content.regions[i];
-      const r = world.regions[i];
-      const N = alive(r);
-      const prev = N > 0 ? (r.E + r.I) / N : 0;
-      if (prev <= 0) continue;
+      const m = marks[i];
+      if (!m || m.glow <= 0) continue;
       if (geoDistance([d.lon, d.lat], center) > Math.PI / 2 - 0.03) continue;
       const p = proj([d.lon, d.lat]);
       if (!p) continue;
-      const inten = Math.min(1, 0.15 + (Math.log10(1 + prev * 1e5) / 5) * 0.85);
+      const inten = m.glow;
       const rr = (4 + Math.sqrt(d.pop / 1e9) * 11) * Math.sqrt(v.zoom) * ms;
       const br = rr * (1.8 + 2.4 * inten);
       const g = ctx.createRadialGradient(p[0], p[1], rr * 0.4, p[0], p[1], br);
@@ -212,12 +262,13 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
       const ia = byId.get(l.a);
       const ib = byId.get(l.b);
       if (ia === undefined || ib === undefined) continue;
-      const a = world.regions[ia];
-      const b = world.regions[ib];
+      const a = marks[ia];
+      const b = marks[ib];
+      if (!a || !b) continue;
       const da = content.regions[ia];
       const db = content.regions[ib];
-      const hot = a.E + a.I > 100 || b.E + b.I > 100;
-      const open = (1 - a.border) * (1 - b.border);
+      const hot = a.hot || b.hot;
+      const open = a.open * b.open;
       const alpha = (hot ? 0.5 : 0.12) * (0.3 + 0.7 * open) * (0.5 + 0.5 * l.w);
       ctx.beginPath();
       path({
@@ -242,24 +293,23 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
     // 권역
     for (let i = 0; i < content.regions.length; i++) {
       const d = content.regions[i];
-      const r = world.regions[i];
+      const m = marks[i];
+      if (!m) continue;
       if (geoDistance([d.lon, d.lat], center) > Math.PI / 2 - 0.03) continue;
       const p = proj([d.lon, d.lat]);
       if (!p) continue;
       const [x, y] = p;
       const rr = (4 + Math.sqrt(d.pop / 1e9) * 11) * Math.sqrt(v.zoom) * ms;
       pts.push({ id: d.id, kind: 'region', x, y, r: rr });
-      const N = alive(r);
-      const live = Math.sqrt(Math.max(0, Math.min(1, N / r.pop0)));
-      const prev = N > 0 ? (r.E + r.I) / N : 0;
-      const inten = prev > 0 ? Math.min(1, 0.25 + (Math.log10(1 + prev * 1e5) / 5) * 0.75) : 0;
+      const live = m.fill;
+      const tone = m.tone === 'sig' ? SIGNAL : m.tone === 'hum' ? HUM : INK;
 
       // 원래 인구의 자리 (비어 가는 것이 보이도록)
       ctx.beginPath();
       ctx.arc(x, y, rr, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(${BASE},0.82)`;
       ctx.fill();
-      ctx.strokeStyle = `rgba(${INK},${r.seededAt >= 0 ? 0.85 : 0.4})`;
+      ctx.strokeStyle = `rgba(${INK},${m.bold ? 0.85 : 0.4})`;
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
@@ -267,22 +317,22 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
       if (live > 0.02) {
         ctx.beginPath();
         ctx.arc(x, y, Math.max(1.5, rr * live - 1.5), 0, Math.PI * 2);
-        ctx.fillStyle = inten > 0 ? `rgba(${SIGNAL},${inten})` : `rgba(${INK},0.16)`;
+        ctx.fillStyle = `rgba(${tone},${m.inten})`;
         ctx.fill();
       }
 
       // 문명 지수: 바깥 호
-      const civ = Math.max(0, Math.min(1, r.civ / 100));
+      const civ = m.arc;
       ctx.beginPath();
       ctx.arc(x, y, rr + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * civ);
-      ctx.strokeStyle = r.civ < 40 ? `rgba(${SIGNAL},0.95)` : `rgba(${HUM},0.9)`;
+      ctx.strokeStyle = m.arcTone === 'sig' ? `rgba(${SIGNAL},0.95)` : `rgba(${HUM},0.9)`;
       ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
       ctx.stroke();
       ctx.lineCap = 'butt';
 
       // 국경 통제: 점선 테
-      if (r.border > 0.4) {
+      if (m.dashed) {
         ctx.beginPath();
         ctx.arc(x, y, rr + 8, 0, Math.PI * 2);
         ctx.setLineDash([3, 3]);
@@ -293,7 +343,7 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
       }
 
       // 붕괴: 가위표
-      if (r.collapsed) {
+      if (m.cross) {
         const k = rr * 0.62;
         ctx.beginPath();
         ctx.moveTo(x - k, y - k);
@@ -325,7 +375,7 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
     }
 
     // 피난처: 마름모
-    for (let i = 0; i < content.refuges.length; i++) {
+    for (let i = 0; world && i < content.refuges.length; i++) {
       const d = content.refuges[i];
       const f = world.refuges[i];
       if (geoDistance([d.lon, d.lat], center) > Math.PI / 2 - 0.03) continue;
@@ -421,11 +471,8 @@ export function Globe({ world, content, version, selected, onSelect }: Props) {
     let text = '';
     if (p.kind === 'region') {
       const i = content.regions.findIndex((d) => d.id === p.id);
-      const d = content.regions[i];
-      const r = world.regions[i];
-      const N = alive(r);
-      text = `${d.name}\n감염 중 ${people(r.E + r.I)} (${pctFine(N > 0 ? (r.E + r.I) / N : 0)})\n문명 ${r.civ.toFixed(0)}${r.collapsed ? ' · 붕괴' : ''}`;
-    } else {
+      text = marksRef.current[i]?.tip ?? '';
+    } else if (world) {
       const i = content.refuges.findIndex((d) => d.id === p.id);
       const d = content.refuges[i];
       const f = world.refuges[i];

@@ -14,7 +14,8 @@
     "test": "vitest run",
     "sim": "tsx packages/balance/src/cli.ts",
     "balance": "tsx packages/balance/src/report.ts",
-    "balance:quick": "tsx packages/balance/src/quick.ts"
+    "balance:quick": "tsx packages/balance/src/quick.ts",
+    "balance:survival": "tsx packages/balance/src/survival.ts"
   },
   "dependencies": {
     "d3-geo": "^3.1.1",

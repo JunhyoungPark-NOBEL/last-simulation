@@ -8,7 +8,9 @@ import { recordRun } from './codex';
  * 시뮬레이션 세션. 시뮬레이션 상태(World)는 코어가 제자리에서 바꾸므로,
  * 화면은 version 숫자를 구독해 다시 그린다.
  */
-export type Screen = 'setup' | 'play' | 'result';
+export type Screen = 'setup' | 'play' | 'result' | 'earth';
+/** 시작 화면에서 고르는 모드: 멸망 설계(리허설) · 살아남기(진짜 지구) */
+export type Mode = 'destroy' | 'survive';
 
 export interface Checkpoint {
   tick: number;
@@ -18,6 +20,7 @@ export interface Checkpoint {
 
 export interface Session {
   screen: Screen;
+  mode: Mode;
   cfg: RunConfig;
   world: World | null;
   verdict: Verdict | null;
@@ -37,16 +40,21 @@ export interface Session {
   error: string;
 }
 
-/** 배속별 초당 틱 수 */
-const RATES = [0, 3, 10, 30];
+/**
+ * 배속별 초당 틱 수 (1틱 = 하루).
+ * 1배속은 하루에 1초 — 지구를 보며 다음 수를 궁리할 시간이 있어야 한다.
+ * 기다리는 구간은 2·3배속으로 넘긴다. (시뮬레이션 날짜 기준의 밸런스와는 무관하다)
+ */
+const RATES = [0, 1, 3, 10];
 const MAX_CHECKPOINTS = 10;
 
 export const S: Session = {
   screen: 'setup',
+  mode: 'destroy',
   cfg: { seed: 2031, prep: 'complacent', originId: 'O1', startRegion: 'af_e' },
   world: null,
   verdict: null,
-  speed: 2,
+  speed: 1,
   paused: true,
   autoPause: true,
   pauseNote: '',
@@ -103,6 +111,16 @@ function checkpoint(label: string): void {
   S.checkpoints.push({ tick: S.world.tick, label, world: cloneWorld(S.world) });
   // 시작 시점은 남기고, 가장 오래된 것부터 버린다
   if (S.checkpoints.length > MAX_CHECKPOINTS) S.checkpoints.splice(1, 1);
+}
+
+export function setMode(mode: Mode): void {
+  S.mode = mode;
+  emit();
+}
+
+export function setScreen(screen: Screen): void {
+  S.screen = screen;
+  emit();
 }
 
 export function setConfig(patch: Partial<RunConfig>): void {
